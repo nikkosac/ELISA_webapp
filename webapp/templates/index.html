@@ -206,7 +206,7 @@
     <p class="hint">Uploads are limited to 1 MB total.</p>
 
     <div class="layout">
-      <form id="pipeline-form" action="/run" method="post" enctype="multipart/form-data">
+      <form id="pipeline-form" action="/run" method="post" enctype="multipart/form-data" autocomplete="off">
         <div class="step" id="step1">
           <div class="step-title">Step 1: Pairwise subtraction</div>
           <label>
@@ -225,7 +225,7 @@
           <input id="data_file" name="data_file" type="file" accept=".xlsx" required />
 
           <label for="sheet">Sheet (optional)</label>
-          <input id="sheet" name="sheet" type="text" placeholder="Sheet name or index" />
+          <input id="sheet" name="sheet" type="text" placeholder="Sheet name or index" autocomplete="off" />
           <div class="hint">Leave blank to use the first sheet.</div>
 
           <input id="start_row" name="start_row" type="hidden" />
@@ -262,10 +262,10 @@
 
           <div id="split-fields" class="split-fields" style="display: none;">
             <label for="x_words">X words (e.g., 1 or 1,2)</label>
-            <input id="x_words" name="x_words" type="text" placeholder="1" />
+          <input id="x_words" name="x_words" type="text" placeholder="1" autocomplete="off" />
 
             <label for="y_words">Y words (e.g., 2,3 or -2,-1)</label>
-            <input id="y_words" name="y_words" type="text" placeholder="2,3" />
+          <input id="y_words" name="y_words" type="text" placeholder="2,3" autocomplete="off" />
             <div class="hint">Use negative positions for last words (e.g., -1).</div>
           </div>
 
@@ -396,6 +396,23 @@
         setCollapsed("raw-preview-content", false);
         setCollapsed("selection-preview-content", false);
         setCollapsed("key-preview-content", false);
+      }
+
+      function resetUI() {
+        form.reset();
+        setStepVisible(step2, false);
+        setStepVisible(step3, false);
+        setStepVisible(step4, false);
+        toggleSplitFields();
+        clearPreview();
+        clearSelectionPreview();
+        clearKeyPreview();
+        runStatus.textContent = "";
+        keySelectionStatus.textContent = "";
+        previewStatus.textContent = "Upload a data file to preview.";
+        selectionPreviewStatus.textContent = "";
+        keyPreviewStatus.textContent = "Upload a key file to preview.";
+        selectionStatus.textContent = "";
       }
 
       function setStepVisible(step, visible) {
@@ -1111,6 +1128,7 @@
       convertNo.addEventListener("change", handleConversionChoice);
       toggleSplitFields();
       initCollapsibles();
+      resetUI();
 
       function setLoading(isLoading) {
         loadingOverlay.classList.toggle("active", isLoading);
