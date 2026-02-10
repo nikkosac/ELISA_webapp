@@ -115,6 +115,40 @@
       .collapsed {
         display: none;
       }
+      .loading-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(255, 255, 255, 0.8);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 999;
+      }
+      .loading-overlay.active {
+        display: flex;
+      }
+      .loading-card {
+        padding: 1.5rem 2rem;
+        border: 1px solid #d9d9d9;
+        border-radius: 8px;
+        background: #fff;
+        text-align: center;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+      }
+      .spinner {
+        width: 36px;
+        height: 36px;
+        margin: 0 auto 0.75rem;
+        border: 4px solid #d0d7de;
+        border-top-color: #1f6feb;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
       .preview-table {
         border-collapse: collapse;
         width: max-content;
@@ -161,11 +195,18 @@
     </style>
   </head>
   <body>
+    <div id="loading-overlay" class="loading-overlay" aria-hidden="true">
+      <div class="loading-card">
+        <div class="spinner" role="status" aria-label="Loading"></div>
+        <div>Running pipeline...</div>
+        <div class="hint">This may take a minute.</div>
+      </div>
+    </div>
     <h1>ELISA Auto Convert</h1>
     <p class="hint">Uploads are limited to 1 MB total.</p>
 
     <div class="layout">
-      <form action="/run" method="post" enctype="multipart/form-data">
+      <form id="pipeline-form" action="/run" method="post" enctype="multipart/form-data">
         <div class="step" id="step1">
           <div class="step-title">Step 1: Pairwise subtraction</div>
           <label>
@@ -229,7 +270,8 @@
           </div>
 
           <div class="actions">
-            <button type="submit">Run pipeline</button>
+            <button id="run-button" type="submit">Run pipeline</button>
+            <div id="run-status" class="hint"></div>
           </div>
 
           <div class="selection-preview">
@@ -303,6 +345,10 @@
       const step2 = document.getElementById("step2");
       const step3 = document.getElementById("step3");
       const step4 = document.getElementById("step4");
+      const form = document.getElementById("pipeline-form");
+      const runButton = document.getElementById("run-button");
+      const loadingOverlay = document.getElementById("loading-overlay");
+      const runStatus = document.getElementById("run-status");
       const groupPreviewStatus = document.getElementById("group-preview-status");
       const groupPreviewTable = document.getElementById("group-preview-table");
 
@@ -1065,6 +1111,67 @@
       convertNo.addEventListener("change", handleConversionChoice);
       toggleSplitFields();
       initCollapsibles();
+
+      function setLoading(isLoading) {
+        loadingOverlay.classList.toggle("active", isLoading);
+        loadingOverlay.setAttribute("aria-hidden", String(!isLoading));
+        runButton.disabled = isLoading;
+        runButton.textContent = isLoading ? "Running..." : "Run pipeline";
+      }
+
+      function extractFilename(disposition) {
+        if (!disposition) {
+          return "results.zip";
+        }
+        const match = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+        if (match && match[1]) {
+          return decodeURIComponent(match[1]);
+        }
+        const fallback = disposition.match(/filename="?([^";]+)"?/i);
+        return fallback && fallback[1] ? fallback[1] : "results.zip";
+      }
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        runStatus.textContent = "";
+        setLoading(true);
+        try {
+          const formData = new FormData(form);
+          const response = await fetch("/run", {
+            method: "POST",
+            body: formData,
+          });
+
+          if (!response.ok) {
+            let message = "Pipeline failed.";
+            try {
+              const error = await response.json();
+              if (error.detail) {
+                message = error.detail;
+              }
+            } catch (err) {
+              // ignore json parse errors
+            }
+            runStatus.textContent = message;
+            return;
+          }
+
+          const blob = await response.blob();
+          const url = window.URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          const filename = extractFilename(response.headers.get("content-disposition"));
+          link.href = url;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          window.URL.revokeObjectURL(url);
+        } catch (err) {
+          runStatus.textContent = "Pipeline failed.";
+        } finally {
+          setLoading(false);
+        }
+      });
     </script>
   </body>
   </html>
