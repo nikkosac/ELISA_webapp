@@ -1,0 +1,1070 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ELISA Auto Convert</title>
+    <style>
+      body {
+        font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+        margin: 2rem;
+        color: #1b1b1b;
+      }
+      .layout {
+        display: flex;
+        gap: 2rem;
+        align-items: flex-start;
+      }
+      .step {
+        margin-bottom: 1.25rem;
+      }
+      .step-title {
+        font-weight: 700;
+        margin-bottom: 0.5rem;
+      }
+      .hidden {
+        display: none;
+      }
+      h1 {
+        font-size: 1.6rem;
+        margin-bottom: 0.5rem;
+      }
+      form {
+        width: 360px;
+        padding: 1.5rem;
+        border: 1px solid #d9d9d9;
+        border-radius: 8px;
+        background: #fafafa;
+      }
+      label {
+        display: block;
+        margin: 0.75rem 0 0.25rem;
+        font-weight: 600;
+      }
+      input[type="file"],
+      input[type="text"],
+      input[type="number"],
+      select {
+        width: 100%;
+        padding: 0.5rem;
+        border: 1px solid #c7c7c7;
+        border-radius: 4px;
+        background: #fff;
+      }
+      .hint {
+        font-size: 0.85rem;
+        color: #555;
+        margin-top: 0.25rem;
+      }
+      .actions {
+        margin-top: 1.25rem;
+      }
+      button {
+        background: #1f6feb;
+        color: #fff;
+        border: none;
+        padding: 0.6rem 1.25rem;
+        border-radius: 4px;
+        font-size: 1rem;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #1b5fd1;
+      }
+      .split-fields {
+        margin-top: 0.75rem;
+        padding: 0.75rem;
+        border: 1px dashed #c9c9c9;
+        border-radius: 6px;
+        background: #fff;
+      }
+      .preview-panel {
+        flex: 1;
+        min-width: 0;
+      }
+      .preview-wrapper {
+        max-height: 75vh;
+        overflow: auto;
+        border: 1px solid #d9d9d9;
+        border-radius: 8px;
+        background: #fff;
+      }
+      .preview-wrapper.small {
+        max-height: 30vh;
+      }
+      .selection-preview {
+        margin-top: 0.75rem;
+      }
+      .collapsible {
+        width: 100%;
+        text-align: left;
+        background: #f5f5f5;
+        border: 1px solid #d9d9d9;
+        border-radius: 6px;
+        padding: 0.5rem 0.75rem;
+        font-size: 0.95rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .collapsible.active {
+        background: #e9eefc;
+      }
+      .collapsible-content {
+        margin-top: 0.5rem;
+      }
+      .collapsed {
+        display: none;
+      }
+      .preview-table {
+        border-collapse: collapse;
+        width: max-content;
+        min-width: 100%;
+        user-select: none;
+      }
+      .preview-table td,
+      .preview-table th {
+        border: 1px solid #e0e0e0;
+        padding: 4px 6px;
+        font-size: 0.85rem;
+        white-space: nowrap;
+      }
+      .preview-table td {
+        cursor: crosshair;
+      }
+      .preview-table th {
+        position: sticky;
+        top: 0;
+        background: #f2f2f2;
+        z-index: 2;
+      }
+      .preview-table .row-header {
+        position: sticky;
+        left: 0;
+        background: #f2f2f2;
+        z-index: 1;
+      }
+      .preview-table .corner-cell {
+        position: sticky;
+        left: 0;
+        top: 0;
+        background: #e9e9e9;
+        z-index: 3;
+      }
+      .preview-table td.selected {
+        background: #cfe4ff;
+      }
+      .selection-status {
+        margin-top: 0.5rem;
+        font-size: 0.85rem;
+        color: #333;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>ELISA Auto Convert</h1>
+    <p class="hint">Uploads are limited to 1 MB total.</p>
+
+    <div class="layout">
+      <form action="/run" method="post" enctype="multipart/form-data">
+        <div class="step" id="step1">
+          <div class="step-title">Step 1: Pairwise subtraction</div>
+          <label>
+            <input type="radio" id="subtract_yes" name="subtract" value="yes" required />
+            Yes, subtract pairwise rows
+          </label>
+          <label>
+            <input type="radio" id="subtract_no" name="subtract" value="no" />
+            No, use raw data
+          </label>
+        </div>
+
+        <div class="step hidden" id="step2">
+          <div class="step-title">Step 2: Data selection</div>
+          <label for="data_file">Data file (.xlsx)</label>
+          <input id="data_file" name="data_file" type="file" accept=".xlsx" required />
+
+          <label for="sheet">Sheet (optional)</label>
+          <input id="sheet" name="sheet" type="text" placeholder="Sheet name or index" />
+          <div class="hint">Leave blank to use the first sheet.</div>
+
+          <input id="start_row" name="start_row" type="hidden" />
+          <input id="start_col" name="start_col" type="hidden" />
+          <div class="hint">Drag-select the top-left cell on the right.</div>
+        </div>
+
+        <div class="step hidden" id="step3">
+          <div class="step-title">Step 3: Key + standards</div>
+          <label>Run standard curve + conversion?</label>
+          <label>
+            <input type="radio" id="convert_yes" name="run_conversion" value="yes" required />
+            Yes, run standard curve + conversion
+          </label>
+          <label>
+            <input type="radio" id="convert_no" name="run_conversion" value="no" />
+            No, skip conversion
+          </label>
+          <div class="hint">Conversion uses 4PL (least-squares, unweighted).</div>
+
+          <label for="key_file">Key file (.csv)</label>
+          <input id="key_file" name="key_file" type="file" accept=".csv" required />
+          <input id="std_positions" name="std_positions" type="hidden" />
+          <div class="hint">Select standard cells from the key preview if running conversion.</div>
+        </div>
+
+        <div class="step hidden" id="step4">
+          <div class="step-title">Step 4: Grouping</div>
+          <label for="group_mode">Grouping mode</label>
+          <select id="group_mode" name="group_mode">
+            <option value="full">Full key label</option>
+            <option value="split">Split by word positions</option>
+          </select>
+
+          <div id="split-fields" class="split-fields" style="display: none;">
+            <label for="x_words">X words (e.g., 1 or 1,2)</label>
+            <input id="x_words" name="x_words" type="text" placeholder="1" />
+
+            <label for="y_words">Y words (e.g., 2,3 or -2,-1)</label>
+            <input id="y_words" name="y_words" type="text" placeholder="2,3" />
+            <div class="hint">Use negative positions for last words (e.g., -1).</div>
+          </div>
+
+          <div class="actions">
+            <button type="submit">Run pipeline</button>
+          </div>
+
+          <div class="selection-preview">
+            <h3 style="font-size: 1rem; margin: 0.75rem 0 0.25rem;">Grouping preview</h3>
+            <div id="group-preview-status" class="hint"></div>
+            <div class="preview-wrapper small">
+              <table id="group-preview-table" class="preview-table"></table>
+            </div>
+          </div>
+        </div>
+      </form>
+
+      <div class="preview-panel">
+        <button class="collapsible" data-target="raw-preview-content" type="button">
+          Raw sheet preview
+        </button>
+        <div id="raw-preview-content" class="collapsible-content">
+          <div id="preview-status" class="hint">Upload a data file to preview.</div>
+          <div id="preview-wrapper" class="preview-wrapper">
+            <table id="preview-table" class="preview-table"></table>
+          </div>
+        </div>
+
+        <button class="collapsible" data-target="selection-preview-content" type="button">
+          Selection preview
+        </button>
+        <div id="selection-preview-content" class="collapsible-content">
+          <div id="selection-status" class="selection-status"></div>
+          <div id="selection-preview-status" class="hint"></div>
+          <div id="selection-preview-wrapper" class="preview-wrapper small">
+            <table id="selection-preview-table" class="preview-table"></table>
+          </div>
+        </div>
+
+        <button class="collapsible" data-target="key-preview-content" type="button">
+          Key preview
+        </button>
+        <div id="key-preview-content" class="collapsible-content">
+          <div id="key-preview-status" class="hint">Upload a key file to preview.</div>
+          <div class="preview-wrapper small">
+            <table id="key-preview-table" class="preview-table"></table>
+          </div>
+          <div id="key-selection-status" class="selection-status"></div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const modeSelect = document.getElementById("group_mode");
+      const splitFields = document.getElementById("split-fields");
+      const dataInput = document.getElementById("data_file");
+      const keyInput = document.getElementById("key_file");
+      const sheetInput = document.getElementById("sheet");
+      const previewStatus = document.getElementById("preview-status");
+      const previewTable = document.getElementById("preview-table");
+      const previewWrapper = document.getElementById("preview-wrapper");
+      const selectionStatus = document.getElementById("selection-status");
+      const selectionPreviewStatus = document.getElementById("selection-preview-status");
+      const selectionPreviewTable = document.getElementById("selection-preview-table");
+      const keyPreviewStatus = document.getElementById("key-preview-status");
+      const keyPreviewTable = document.getElementById("key-preview-table");
+      const keySelectionStatus = document.getElementById("key-selection-status");
+      const keySelectionPreview = null;
+      const startRowInput = document.getElementById("start_row");
+      const startColInput = document.getElementById("start_col");
+      const stdPositionsInput = document.getElementById("std_positions");
+      const subtractYes = document.getElementById("subtract_yes");
+      const subtractNo = document.getElementById("subtract_no");
+      const convertYes = document.getElementById("convert_yes");
+      const convertNo = document.getElementById("convert_no");
+      const step2 = document.getElementById("step2");
+      const step3 = document.getElementById("step3");
+      const step4 = document.getElementById("step4");
+      const groupPreviewStatus = document.getElementById("group-preview-status");
+      const groupPreviewTable = document.getElementById("group-preview-table");
+
+      let isDragging = false;
+      let dragStart = null;
+      let dragEnd = null;
+      let sheetData = [];
+      let keyDragging = false;
+      let keyDragStart = null;
+      let keyDragEnd = null;
+      let keyData = [];
+      let keyRowLabels = [];
+      let keyColLabels = [];
+
+      function toggleSplitFields() {
+        splitFields.style.display = modeSelect.value === "split" ? "block" : "none";
+      }
+
+      function setCollapsed(targetId, collapsed) {
+        const content = document.getElementById(targetId);
+        const button = document.querySelector(`.collapsible[data-target="${targetId}"]`);
+        if (!content || !button) {
+          return;
+        }
+        content.classList.toggle("collapsed", collapsed);
+        button.classList.toggle("active", !collapsed);
+      }
+
+      function initCollapsibles() {
+        document.querySelectorAll(".collapsible").forEach((button) => {
+          button.addEventListener("click", () => {
+            const target = button.getAttribute("data-target");
+            if (!target) {
+              return;
+            }
+            const content = document.getElementById(target);
+            if (!content) {
+              return;
+            }
+            const isCollapsed = content.classList.contains("collapsed");
+            setCollapsed(target, !isCollapsed);
+          });
+        });
+
+        setCollapsed("raw-preview-content", false);
+        setCollapsed("selection-preview-content", false);
+        setCollapsed("key-preview-content", false);
+      }
+
+      function setStepVisible(step, visible) {
+        step.classList.toggle("hidden", !visible);
+      }
+
+      function subtractEnabled() {
+        return subtractYes.checked;
+      }
+
+      function conversionEnabled() {
+        return convertYes.checked;
+      }
+
+      function expectedRows() {
+        return subtractEnabled() ? 16 : 8;
+      }
+
+      function expectedCols() {
+        return 12;
+      }
+
+      function colLabel(index) {
+        let label = "";
+        let value = index;
+        while (value > 0) {
+          const rem = (value - 1) % 26;
+          label = String.fromCharCode(65 + rem) + label;
+          value = Math.floor((value - 1) / 26);
+        }
+        return label;
+      }
+
+      function clearSelectionPreview() {
+        selectionPreviewTable.innerHTML = "";
+        selectionPreviewStatus.textContent = "";
+      }
+
+      function clearKeySelection() {
+        keySelectionStatus.textContent = "";
+        stdPositionsInput.value = "";
+        keyDragStart = null;
+        keyDragEnd = null;
+        keyDragging = false;
+        if (conversionEnabled()) {
+          setStepVisible(step4, false);
+        }
+      }
+
+      function clearKeyPreview() {
+        keyPreviewTable.innerHTML = "";
+        keyPreviewStatus.textContent = "Upload a key file to preview.";
+        keyData = [];
+        keyRowLabels = [];
+        keyColLabels = [];
+        clearKeySelection();
+      }
+
+      function clearPreview() {
+        previewTable.innerHTML = "";
+        selectionStatus.textContent = "";
+        clearSelectionPreview();
+        dragStart = null;
+        dragEnd = null;
+      }
+
+      function renderTable(table, rows) {
+        table.innerHTML = "";
+        if (!rows || rows.length === 0) {
+          return;
+        }
+
+        const colCount = Math.max(...rows.map((row) => row.length));
+        const thead = document.createElement("thead");
+        const headerRow = document.createElement("tr");
+        const corner = document.createElement("th");
+        corner.classList.add("corner-cell");
+        headerRow.appendChild(corner);
+        for (let col = 1; col <= colCount; col += 1) {
+          const th = document.createElement("th");
+          th.textContent = colLabel(col);
+          headerRow.appendChild(th);
+        }
+        thead.appendChild(headerRow);
+        table.appendChild(thead);
+
+        const tbody = document.createElement("tbody");
+        rows.forEach((row, rowIndex) => {
+          const tr = document.createElement("tr");
+          const rowHeader = document.createElement("th");
+          rowHeader.textContent = rowIndex + 1;
+          rowHeader.classList.add("row-header");
+          tr.appendChild(rowHeader);
+          for (let colIndex = 0; colIndex < colCount; colIndex += 1) {
+            const td = document.createElement("td");
+            td.textContent = row[colIndex] ?? "";
+            td.dataset.row = String(rowIndex + 1);
+            td.dataset.col = String(colIndex + 1);
+            tr.appendChild(td);
+          }
+          tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+      }
+
+      function renderKeyTable(table, rows, rowLabels, colLabels) {
+        table.innerHTML = "";
+        if (!rows || rows.length === 0) {
+          return;
+        }
+
+        const colCount = Math.max(...rows.map((row) => row.length));
+        const thead = document.createElement("thead");
+        const headerRow = document.createElement("tr");
+        const corner = document.createElement("th");
+        corner.classList.add("corner-cell");
+        headerRow.appendChild(corner);
+        for (let col = 0; col < colCount; col += 1) {
+          const th = document.createElement("th");
+          th.textContent = colLabels[col] ?? colLabel(col + 1);
+          headerRow.appendChild(th);
+        }
+        thead.appendChild(headerRow);
+        table.appendChild(thead);
+
+        const tbody = document.createElement("tbody");
+        rows.forEach((row, rowIndex) => {
+          const tr = document.createElement("tr");
+          const rowHeader = document.createElement("th");
+          rowHeader.textContent = rowLabels[rowIndex] ?? rowIndex + 1;
+          rowHeader.classList.add("row-header");
+          tr.appendChild(rowHeader);
+          for (let colIndex = 0; colIndex < colCount; colIndex += 1) {
+            const td = document.createElement("td");
+            td.textContent = row[colIndex] ?? "";
+            td.dataset.row = String(rowIndex + 1);
+            td.dataset.col = String(colIndex + 1);
+            tr.appendChild(td);
+          }
+          tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+      }
+
+      function renderGroupingPreview() {
+        groupPreviewTable.innerHTML = "";
+        if (!keyData.length) {
+          groupPreviewStatus.textContent = "Upload a key file to preview grouping.";
+          return;
+        }
+
+        if (modeSelect.value === "full") {
+          const seen = new Map();
+          keyData.forEach((row) => {
+            row.forEach((value) => {
+              const label = String(value ?? "").trim();
+              const key = label === "" ? "(blank)" : label;
+              seen.set(key, (seen.get(key) ?? 0) + 1);
+            });
+          });
+
+          const rows = [["Group", "Count"]];
+          for (const [label, count] of seen.entries()) {
+            rows.push([label, String(count)]);
+          }
+          renderTable(groupPreviewTable, rows);
+          groupPreviewStatus.textContent = "";
+          return;
+        }
+
+        const xPositions = parsePositionsInput(document.getElementById("x_words").value);
+        const yPositions = parsePositionsInput(document.getElementById("y_words").value);
+        if (!xPositions.length || !yPositions.length) {
+          groupPreviewStatus.textContent = "Enter X/Y word positions to preview grouping.";
+          return;
+        }
+
+        const xLabels = [];
+        const yLabels = [];
+        const counts = new Map();
+
+        keyData.forEach((row) => {
+          row.forEach((value) => {
+            const words = String(value ?? "").trim().split(/\s+/).filter(Boolean);
+            if (!words.length) {
+              return;
+            }
+            const xLabel = buildLabelFromWords(words, xPositions);
+            const yLabel = buildLabelFromWords(words, yPositions);
+            if (!xLabel || !yLabel) {
+              return;
+            }
+            if (!xLabels.includes(xLabel)) {
+              xLabels.push(xLabel);
+            }
+            if (!yLabels.includes(yLabel)) {
+              yLabels.push(yLabel);
+            }
+            const key = `${yLabel}||${xLabel}`;
+            counts.set(key, (counts.get(key) ?? 0) + 1);
+          });
+        });
+
+        if (!xLabels.length || !yLabels.length) {
+          groupPreviewStatus.textContent = "No groups found for these positions.";
+          return;
+        }
+
+        const table = [];
+        table.push([""].concat(xLabels));
+        yLabels.forEach((yLabel) => {
+          const row = [yLabel];
+          xLabels.forEach((xLabel) => {
+            const key = `${yLabel}||${xLabel}`;
+            row.push(String(counts.get(key) ?? ""));
+          });
+          table.push(row);
+        });
+        renderTable(groupPreviewTable, table);
+        groupPreviewStatus.textContent = "";
+      }
+
+      function parsePositionsInput(value) {
+        if (!value) {
+          return [];
+        }
+        return value
+          .split(",")
+          .map((token) => token.trim())
+          .filter(Boolean)
+          .map((token) => Number.parseInt(token, 10))
+          .filter((num) => Number.isFinite(num) && num !== 0);
+      }
+
+      function buildLabelFromWords(words, positions) {
+        const selected = [];
+        for (const pos of positions) {
+          const idx = pos > 0 ? pos - 1 : words.length + pos;
+          if (idx < 0 || idx >= words.length) {
+            return "";
+          }
+          selected.push(words[idx]);
+        }
+        return selected.join(" ");
+      }
+
+      function renderPreview(rows) {
+        clearPreview();
+        if (!rows || rows.length === 0) {
+          previewStatus.textContent = "No data to preview.";
+          return;
+        }
+        renderTable(previewTable, rows);
+        previewStatus.textContent = "";
+      }
+
+      function getSelectedBlock(minRow, minCol, rowsCount, colsCount) {
+        const block = [];
+        for (let r = 0; r < rowsCount; r += 1) {
+          const row = [];
+          const sourceRow = sheetData[minRow - 1 + r] || [];
+          for (let c = 0; c < colsCount; c += 1) {
+            row.push(sourceRow[minCol - 1 + c] ?? "");
+          }
+          block.push(row);
+        }
+        return block;
+      }
+
+      function parseNumber(value) {
+        const num = Number.parseFloat(value);
+        return Number.isFinite(num) ? num : null;
+      }
+
+      function subtractBlock(block) {
+        const output = [];
+        for (let r = 0; r < block.length; r += 2) {
+          const row = [];
+          for (let c = 0; c < block[r].length; c += 1) {
+            const a = parseNumber(block[r][c]);
+            const b = parseNumber(block[r + 1]?.[c]);
+            if (a === null || b === null) {
+              row.push("");
+            } else {
+              row.push((a - b).toFixed(3));
+            }
+          }
+          output.push(row);
+        }
+        return output;
+      }
+
+      function updateSelection() {
+        if (!dragStart || !dragEnd) {
+          selectionStatus.textContent = "";
+          clearSelectionPreview();
+          setStepVisible(step3, false);
+          setStepVisible(step4, false);
+          clearKeySelection();
+          return;
+        }
+
+        const minRow = Math.min(dragStart.row, dragEnd.row);
+        const maxRow = Math.max(dragStart.row, dragEnd.row);
+        const minCol = Math.min(dragStart.col, dragEnd.col);
+        const maxCol = Math.max(dragStart.col, dragEnd.col);
+
+        const selectedRows = maxRow - minRow + 1;
+        const selectedCols = maxCol - minCol + 1;
+        const expRows = expectedRows();
+        const expCols = expectedCols();
+
+        startRowInput.value = String(minRow);
+        startColInput.value = String(minCol);
+
+        selectionStatus.textContent = `Selected ${selectedRows}x${selectedCols} (top-left ${minRow}, ${minCol}).`;
+          if (selectedRows === expRows && selectedCols === expCols) {
+          selectionStatus.textContent += ` Block size matches ${expRows}x${expCols}.`;
+        } else {
+          selectionStatus.textContent += ` Expected ${expRows}x${expCols}.`;
+        }
+
+        const cells = previewTable.querySelectorAll("td");
+        cells.forEach((cell) => {
+          const row = Number(cell.dataset.row);
+          const col = Number(cell.dataset.col);
+          if (row >= minRow && row <= maxRow && col >= minCol && col <= maxCol) {
+            cell.classList.add("selected");
+          } else {
+            cell.classList.remove("selected");
+          }
+        });
+
+        if (selectedRows === expRows && selectedCols === expCols) {
+          const block = getSelectedBlock(minRow, minCol, expRows, expCols);
+          if (subtractEnabled()) {
+            selectionPreviewStatus.textContent = "Preview after subtraction (8x12).";
+            renderTable(selectionPreviewTable, subtractBlock(block));
+          } else {
+            selectionPreviewStatus.textContent = "Preview of selected data.";
+            renderTable(selectionPreviewTable, block);
+          }
+          setStepVisible(step3, true);
+        } else {
+          clearSelectionPreview();
+          setStepVisible(step3, false);
+          setStepVisible(step4, false);
+          clearKeySelection();
+        }
+      }
+
+      function attachSelectionHandlers() {
+        const scrollEdge = 32;
+        const scrollStep = 18;
+
+        function autoScroll(event) {
+          if (!previewWrapper) {
+            return;
+          }
+          const rect = previewWrapper.getBoundingClientRect();
+          let dx = 0;
+          let dy = 0;
+          if (event.clientX > rect.right - scrollEdge) {
+            dx = scrollStep;
+          } else if (event.clientX < rect.left + scrollEdge) {
+            dx = -scrollStep;
+          }
+          if (event.clientY > rect.bottom - scrollEdge) {
+            dy = scrollStep;
+          } else if (event.clientY < rect.top + scrollEdge) {
+            dy = -scrollStep;
+          }
+          if (dx !== 0 || dy !== 0) {
+            previewWrapper.scrollBy(dx, dy);
+          }
+        }
+
+        previewTable.onmousedown = (event) => {
+          const target = event.target;
+          if (!(target instanceof HTMLElement)) {
+            return;
+          }
+          if (target.tagName !== "TD") {
+            return;
+          }
+          const row = Number(target.dataset.row);
+          const col = Number(target.dataset.col);
+          if (!row || !col) {
+            return;
+          }
+          isDragging = true;
+          dragStart = { row, col };
+          dragEnd = { row, col };
+          updateSelection();
+        };
+
+        previewTable.onmouseover = (event) => {
+          if (!isDragging) {
+            return;
+          }
+          autoScroll(event);
+          const target = event.target;
+          if (!(target instanceof HTMLElement)) {
+            return;
+          }
+          if (target.tagName !== "TD") {
+            return;
+          }
+          const row = Number(target.dataset.row);
+          const col = Number(target.dataset.col);
+          if (!row || !col) {
+            return;
+          }
+          dragEnd = { row, col };
+          updateSelection();
+        };
+
+        previewWrapper.onmousemove = (event) => {
+          if (!isDragging) {
+            return;
+          }
+          autoScroll(event);
+        };
+
+        document.onmouseup = () => {
+          if (isDragging) {
+            isDragging = false;
+          }
+        };
+      }
+
+      function updateKeySelection() {
+        if (!keyDragStart || !keyDragEnd) {
+          keySelectionStatus.textContent = "";
+          stdPositionsInput.value = "";
+          if (conversionEnabled()) {
+            setStepVisible(step4, false);
+          }
+          return;
+        }
+
+        const minRow = Math.min(keyDragStart.row, keyDragEnd.row);
+        const maxRow = Math.max(keyDragStart.row, keyDragEnd.row);
+        const minCol = Math.min(keyDragStart.col, keyDragEnd.col);
+        const maxCol = Math.max(keyDragStart.col, keyDragEnd.col);
+        const selectedRows = maxRow - minRow + 1;
+        const selectedCols = maxCol - minCol + 1;
+
+        const positions = [];
+        const previewBlock = [];
+        const cleanedValues = [];
+        for (let r = minRow; r <= maxRow; r += 1) {
+          const row = [];
+          const sourceRow = keyData[r - 1] || [];
+          for (let c = minCol; c <= maxCol; c += 1) {
+            positions.push(`${r},${c}`);
+            const value = sourceRow[c - 1] ?? "";
+            row.push(value);
+            const match = String(value).match(/^\s*([+-]?\d+(?:\.\d+)?)/);
+            if (match) {
+              cleanedValues.push(match[1]);
+            }
+          }
+          previewBlock.push(row);
+        }
+
+        stdPositionsInput.value = positions.join(";");
+        keySelectionStatus.textContent = `Selected ${selectedRows}x${selectedCols} (${positions.length} cells).`;
+        if (cleanedValues.length) {
+          const uniqueValues = Array.from(new Set(cleanedValues));
+          keySelectionStatus.textContent += ` Detected values: ${uniqueValues.join(", ")}.`;
+        }
+
+        const cells = keyPreviewTable.querySelectorAll("td");
+        cells.forEach((cell) => {
+          const row = Number(cell.dataset.row);
+          const col = Number(cell.dataset.col);
+          if (row >= minRow && row <= maxRow && col >= minCol && col <= maxCol) {
+            cell.classList.add("selected");
+          } else {
+            cell.classList.remove("selected");
+          }
+        });
+
+        if (conversionEnabled() && !keyDragging) {
+          setStepVisible(step4, true);
+        }
+      }
+
+      function attachKeySelectionHandlers() {
+        const scrollEdge = 32;
+        const scrollStep = 18;
+        const wrapper = keyPreviewTable.closest(".preview-wrapper");
+
+        function autoScroll(event) {
+          if (!wrapper) {
+            return;
+          }
+          const rect = wrapper.getBoundingClientRect();
+          let dx = 0;
+          let dy = 0;
+          if (event.clientX > rect.right - scrollEdge) {
+            dx = scrollStep;
+          } else if (event.clientX < rect.left + scrollEdge) {
+            dx = -scrollStep;
+          }
+          if (event.clientY > rect.bottom - scrollEdge) {
+            dy = scrollStep;
+          } else if (event.clientY < rect.top + scrollEdge) {
+            dy = -scrollStep;
+          }
+          if (dx !== 0 || dy !== 0) {
+            wrapper.scrollBy(dx, dy);
+          }
+        }
+
+        keyPreviewTable.onmousedown = (event) => {
+          const target = event.target;
+          if (!(target instanceof HTMLElement)) {
+            return;
+          }
+          if (target.tagName !== "TD") {
+            return;
+          }
+          const row = Number(target.dataset.row);
+          const col = Number(target.dataset.col);
+          if (!row || !col) {
+            return;
+          }
+          keyDragging = true;
+          keyDragStart = { row, col };
+          keyDragEnd = { row, col };
+          updateKeySelection();
+        };
+
+        keyPreviewTable.onmouseover = (event) => {
+          if (!keyDragging) {
+            return;
+          }
+          autoScroll(event);
+          const target = event.target;
+          if (!(target instanceof HTMLElement)) {
+            return;
+          }
+          if (target.tagName !== "TD") {
+            return;
+          }
+          const row = Number(target.dataset.row);
+          const col = Number(target.dataset.col);
+          if (!row || !col) {
+            return;
+          }
+          keyDragEnd = { row, col };
+          updateKeySelection();
+        };
+
+        if (wrapper) {
+          wrapper.onmousemove = (event) => {
+            if (!keyDragging) {
+              return;
+            }
+            autoScroll(event);
+          };
+        }
+
+        document.onmouseup = () => {
+          if (keyDragging) {
+            keyDragging = false;
+            updateKeySelection();
+          }
+        };
+      }
+
+      async function fetchKeyPreview() {
+        const file = keyInput.files[0];
+        if (!file) {
+          clearKeyPreview();
+          return;
+        }
+
+        keyPreviewStatus.textContent = "Loading key preview...";
+        clearKeySelection();
+
+        const formData = new FormData();
+        formData.append("key_file", file);
+
+        try {
+          const response = await fetch("/preview_key", {
+            method: "POST",
+            body: formData,
+          });
+
+          if (!response.ok) {
+            const error = await response.json();
+            keyPreviewStatus.textContent = error.detail || "Key preview failed.";
+            return;
+          }
+
+          const payload = await response.json();
+          keyData = payload.rows || [];
+          keyRowLabels = payload.row_labels || [];
+          keyColLabels = payload.col_labels || [];
+          renderKeyTable(keyPreviewTable, keyData, keyRowLabels, keyColLabels);
+          keyPreviewStatus.textContent = conversionEnabled()
+            ? "Drag to select standard cells."
+            : "Standard selection is optional.";
+          attachKeySelectionHandlers();
+          setCollapsed("raw-preview-content", true);
+          setCollapsed("selection-preview-content", true);
+          setCollapsed("key-preview-content", false);
+          if (!conversionEnabled()) {
+            keySelectionStatus.textContent = "Standard selection is skipped.";
+            setStepVisible(step4, true);
+          }
+          renderGroupingPreview();
+        } catch (err) {
+          keyPreviewStatus.textContent = "Key preview failed.";
+        }
+      }
+
+      async function fetchPreview() {
+        const file = dataInput.files[0];
+        if (!file) {
+          previewStatus.textContent = "Upload a data file to preview.";
+          clearPreview();
+          return;
+        }
+
+        previewStatus.textContent = "Loading preview...";
+        clearPreview();
+        startRowInput.value = "";
+        startColInput.value = "";
+        sheetData = [];
+
+        const formData = new FormData();
+        formData.append("data_file", file);
+        formData.append("sheet", sheetInput.value || "");
+
+        try {
+          const response = await fetch("/preview", {
+            method: "POST",
+            body: formData,
+          });
+
+          if (!response.ok) {
+            const error = await response.json();
+            previewStatus.textContent = error.detail || "Preview failed.";
+            return;
+          }
+
+          const payload = await response.json();
+          sheetData = payload.rows || [];
+          renderPreview(sheetData);
+          attachSelectionHandlers();
+          selectionStatus.textContent = `Drag to select the ${expectedRows()}x${expectedCols()} block.`;
+          selectionPreviewStatus.textContent = "Select a block to preview.";
+          setStepVisible(step3, false);
+
+          const sheetRows = sheetData.length;
+          const sheetCols = sheetData.reduce((max, row) => Math.max(max, row.length), 0);
+          if (sheetRows === expectedRows() && sheetCols === expectedCols()) {
+            dragStart = { row: 1, col: 1 };
+            dragEnd = { row: expectedRows(), col: expectedCols() };
+            updateSelection();
+          }
+        } catch (err) {
+          previewStatus.textContent = "Preview failed.";
+        }
+      }
+
+      function handleSubtractChoice() {
+        if (subtractYes.checked || subtractNo.checked) {
+          setStepVisible(step2, true);
+          setStepVisible(step3, false);
+          setStepVisible(step4, false);
+          clearSelectionPreview();
+          clearKeyPreview();
+          convertYes.checked = false;
+          convertNo.checked = false;
+          if (dataInput.files.length > 0) {
+            fetchPreview();
+          }
+        }
+      }
+
+      function handleConversionChoice() {
+        if (conversionEnabled()) {
+          setStepVisible(step4, false);
+          keySelectionStatus.textContent = "";
+          if (keyData.length) {
+            keyPreviewStatus.textContent = "Drag to select standard cells.";
+          }
+        } else {
+          clearKeySelection();
+          if (keyInput.files.length > 0) {
+            setStepVisible(step4, true);
+            keyPreviewStatus.textContent = "Standard selection is optional.";
+          }
+        }
+        renderGroupingPreview();
+      }
+
+      modeSelect.addEventListener("change", toggleSplitFields);
+      modeSelect.addEventListener("change", renderGroupingPreview);
+      document.getElementById("x_words").addEventListener("input", renderGroupingPreview);
+      document.getElementById("y_words").addEventListener("input", renderGroupingPreview);
+      dataInput.addEventListener("change", fetchPreview);
+      sheetInput.addEventListener("change", fetchPreview);
+      keyInput.addEventListener("change", fetchKeyPreview);
+      subtractYes.addEventListener("change", handleSubtractChoice);
+      subtractNo.addEventListener("change", handleSubtractChoice);
+      convertYes.addEventListener("change", handleConversionChoice);
+      convertNo.addEventListener("change", handleConversionChoice);
+      toggleSplitFields();
+      initCollapsibles();
+    </script>
+  </body>
+  </html>
